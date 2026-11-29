@@ -1912,7 +1912,7 @@ const PatnersSignup = () => {
                 </div>
             </div>
 
-            {/* Agreement Modal */}
+            {/* Agreement Modal  */}
             {showAgreement && <AgreementModal />}
         </div>
     );
