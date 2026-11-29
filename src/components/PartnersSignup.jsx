@@ -484,7 +484,7 @@ const PatnersSignup = () => {
                 aprn: data.aprn || 'NA',
                 euin_aprn: data.euinAprn || 'NA'
             };
-            await api.put(`/api/partners/update/${identifier}`, payload);
+            await api.put(`/api/partners/update/${encodeURIComponent(identifier)}`, payload);
             setMasterData(prev => ({ ...prev, ...data }));
             setShowBankDetails(true);
         } catch (error) {
@@ -520,7 +520,7 @@ const PatnersSignup = () => {
                 bank_name: finalBankData.bankName,
             };
             try {
-                await api.put(`/api/partners/update/${identifier}`, savePayload);
+                await api.put(`/api/partners/update/${encodeURIComponent(identifier)}`, savePayload);
             } catch (saveErr) {
                 const errMsg = saveErr.response?.data?.message || "Failed to save bank details. Please try again.";
                 alert(errMsg);
