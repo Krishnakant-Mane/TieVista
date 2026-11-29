@@ -186,9 +186,7 @@ const PatnersSignup = () => {
     const [isPhoneVerified, setIsPhoneVerified] = useState(false);
     const [isSendingPhoneOtp, setIsSendingPhoneOtp] = useState(false);
     const [isVerifyingPhoneOtp, setIsVerifyingPhoneOtp] = useState(false);
-    const [isFetchingPan, setIsFetchingPan] = useState(false);
-    const [kycExist, setKycExist] = useState(null);
-    const [kycStatus, setKycStatus] = useState(null);
+    const [isSavingPan, setIsSavingPan] = useState(false);
 
     // Watchers for validation/behavior
     const phoneValue = watchReg("phone");
@@ -417,54 +415,50 @@ const PatnersSignup = () => {
 
     /**
      * Handles PAN and DOB submission.
-     * 1. Calls backend /api/check-pan which performs Digio checkPAN.
-     * 2. Backend then saves initial status to DB.
-     * 3. Backend then performs downloadPAN if verified and saves full details to DB.
+     * Saves PAN and DOB directly to the database via PUT /api/partners/update/:identifier
+     * without external KYC API verification.
      */
     const getPan = async (data) => {
+        if (isSavingPan) return;
+
+        const identifier = masterData.email || masterData.phone;
+        if (!identifier) {
+            alert("Session details missing. Please complete Step 1 first.");
+            return;
+        }
+
         try {
-            setIsFetchingPan(true);
-            setKycExist(null);
-            setKycStatus(null);
-            const identifier = masterData.email || masterData.phone;
+            setIsSavingPan(true);
+            const normalizedPan = data.pan?.trim().toUpperCase();
             const payload = {
-                pan: data.pan,
-                dob: data.dob,
-                mobile: masterData.phone || identifier
+                pan_no: normalizedPan,
+                dob: data.dob?.trim(),
             };
 
-            const response = await api.post('/api/check-pan', payload);
+            const response = await api.put(
+                `/api/partners/update/${encodeURIComponent(identifier)}`,
+                payload
+            );
 
-            // ❌ API-level or Digio error — block UI, show message, do NOT advance
-            if (!response.data.success) {
-                const errMsg = response.data.message || "PAN verification failed. Please check your PAN and Date of Birth and try again.";
-                console.error("⚠️ PAN verification failed:", errMsg);
-                alert("❌ " + errMsg);
-                setKycExist("False");
-                setKycStatus(response.data.panStatus || null);
-                return; // ← UI stays on this step
+            if (!response.data?.success) {
+                alert("❌ " + (response.data?.message || "Failed to save PAN details. Please try again."));
+                return;
             }
-
-            // ✅ Valid KYC code — advance UI
-            setKycExist(response.data.kycExists ? "True" : "False");
-            setKycStatus(response.data.panStatus);
-            const bankStatus = response.data.panStatus?.status;
-            console.log(bankStatus);
 
             setMasterData(prev => ({
                 ...prev,
                 ...data,
-                pan_name: response.data.panStatus?.name || prev.pan_name,
-                kyc_exists: response.data.kycExists
+                pan: normalizedPan,
+                pan_no: normalizedPan,
             }));
             setShowRegulatory(true);
 
         } catch (error) {
-            console.error("PAN check request failed:", error);
-            const serverMsg = error.response?.data?.message;
-            alert("❌ " + (serverMsg || "PAN verification request failed. Please try again."));
+            console.error("Failed to save PAN details:", error);
+            const serverMsg = error.response?.data?.message || error.response?.data?.error;
+            alert("❌ " + (serverMsg || "Failed to save PAN details. Please try again."));
         } finally {
-            setIsFetchingPan(false);
+            setIsSavingPan(false);
         }
     };
 
@@ -563,6 +557,14 @@ const PatnersSignup = () => {
         try {
             const identifier = masterData.email;
             if (identifier) {
+                // await api.post("/api/send-agreement", {
+                //     email: identifier,
+                //     fullName: watchReg("fullName") || "Partner",
+                //     entityName: watchReg("entityName") || "Partner",
+                //     address: watchReg("address") || "",
+                //     arn: watchRegulatory("arn") || "",
+                //     aprn: watchRegulatory("aprn") || "NA",
+                // });
                 await api.post("/api/partners/confirm", {
                     identifier: identifier,
                     entityName: watchReg("entityName") || "Partner",
@@ -664,7 +666,7 @@ const PatnersSignup = () => {
                                 </p>
                                 <p className="mb-2 font-bold uppercase">AND</p>
                                 <p className="mb-8 font-bold">
-                                    {entityName.toUpperCase()}, <span className="font-normal">having its principal place of business at</span> {address} <span className="font-normal">and engaged in the business of financial product marketing and client relationship management (hereinafter referred to as the "Sub-Distributor", which expression shall unless repugnant to the context include its successors and permitted assigns). The sub-distributor holds ARN –</span> {arn} <span className="font-normal">and APRN -</span> {aprn}
+                                    {entityName}, <span className="font-normal">having its principal place of business at</span> {address} <span className="font-normal">and engaged in the business of financial product marketing and client relationship management (hereinafter referred to as the "Sub-Distributor", which expression shall unless repugnant to the context include its successors and permitted assigns). The sub-distributor holds ARN –</span> {arn} <span className="font-normal">and APRN -</span> {aprn}
                                 </p>
                                 <p className="mb-10">
                                     The Principal Distributor and the Sub-Distributor are hereinafter collectively referred to as the <b>"Parties"</b> and individually as a <b>"Party"</b>.
@@ -1692,45 +1694,56 @@ const PatnersSignup = () => {
                                             <label className="text-[14px] font-medium text-black tracking-wide uppercase"
                                                 style={{ fontFamily: PoppinsRegular }}>PAN<span className="text-red-500">*</span></label>
                                             <input
-                                                {...registerPan("pan", { required: "PAN required", pattern: panRegex, maxLength: { value: 10, message: "PAN must be 10 characters" } })}
+                                                {...registerPan("pan", {
+                                                    required: "PAN is required",
+                                                    pattern: { value: panRegex, message: "Invalid PAN format (e.g., ABCDE1234F)" },
+                                                    maxLength: { value: 10, message: "PAN must be 10 characters" }
+                                                })}
                                                 onChange={(e) => setValuePan("pan", e.target.value.toUpperCase(), { shouldValidate: true })}
-                                                className="w-full px-4 py-3 border border-gray-300 rounded focus:border-[#d4af37] outline-none text-[16px] uppercase text-black"
+                                                className={`w-full px-4 py-3 border rounded focus:border-[#d4af37] outline-none text-[16px] uppercase text-black ${errorsPan.pan ? "border-red-500" : "border-gray-300"}`}
                                                 placeholder="ABCDE1234F"
                                                 maxLength={10}
                                             />
+                                            {errorsPan.pan && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsPan.pan.message}</p>}
                                         </div>
                                         <div className="space-y-1.5">
                                             <label className="text-[14px] font-medium text-black tracking-wide uppercase"
                                                 style={{ fontFamily: PoppinsRegular }}>DOB<span className="text-red-500">*</span></label>
                                             <input
-                                                {...registerPan("dob", { required: "DOB required", pattern: dobRegex })}
+                                                {...registerPan("dob", {
+                                                    required: "DOB is required",
+                                                    pattern: { value: dobRegex, message: "Invalid DOB format (DD/MM/YYYY)" }
+                                                })}
                                                 onChange={(e) => {
                                                     let value = e.target.value.replace(/\D/g, "");
                                                     if (value.length > 2 && value.length <= 4) value = value.slice(0, 2) + "/" + value.slice(2);
                                                     else if (value.length > 4) value = value.slice(0, 2) + "/" + value.slice(2, 4) + "/" + value.slice(4, 8);
                                                     setValuePan("dob", value, { shouldValidate: true });
                                                 }}
-                                                className="w-full px-4 py-3 border border-gray-300 rounded focus:border-[#d4af37] outline-none text-[16px] text-black"
+                                                className={`w-full px-4 py-3 border rounded focus:border-[#d4af37] outline-none text-[16px] text-black ${errorsPan.dob ? "border-red-500" : "border-gray-300"}`}
                                                 placeholder="DD/MM/YYYY"
+                                                maxLength={10}
                                             />
+                                            {errorsPan.dob && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsPan.dob.message}</p>}
                                         </div>
                                         <div className="flex gap-3 items-start">
                                             <input type="checkbox" id="auth-check" className="mt-1 accent-[#d4af37] w-4 h-4 cursor-pointer"
                                                 checked={isAuthorized} onChange={(e) => setIsAuthorized(e.target.checked)} />
                                             <label htmlFor="auth-check" className="text-[11px] text-gray-600 leading-relaxed cursor-pointer select-none"
                                                 style={{ fontFamily: PoppinsRegular }}>
-                                                I authorize TieVista Global Private Wealth (IndusArtha Financial Services Private Limited) to access and view my KYC data from the KRA for the purpose of availing financial product distribution services and becoming a registered partner with TieVista Global Private Wealth (IndusArtha Financial Services Private Limited).                                            </label>
+                                                I confirm that the PAN and Date of Birth details provided above are accurate and authorize TieVista Global Private Wealth (IndusArtha Financial Services Private Limited) to record these details for the purpose of availing financial product distribution services and becoming a registered partner with TieVista Global Private Wealth (IndusArtha Financial Services Private Limited).
+                                            </label>
                                         </div>
                                         <div className="flex justify-center pt-2">
                                             <button
                                                 type="submit"
-                                                disabled={!panValue || !dobValue || !isAuthorized || errorsPan.pan || errorsPan.dob}
-                                                className={`w-full max-w-[200px] py-3 rounded-lg shadow-sm font-bold text-xs tracking-widest uppercase transition-all ${panValue && dobValue && isAuthorized && !errorsPan.pan && !errorsPan.dob
+                                                disabled={isSavingPan || !panValue || !dobValue || !isAuthorized || !!errorsPan.pan || !!errorsPan.dob}
+                                                className={`w-full max-w-[200px] py-3 rounded-lg shadow-sm font-bold text-xs tracking-widest uppercase transition-all ${!isSavingPan && panValue && dobValue && isAuthorized && !errorsPan.pan && !errorsPan.dob
                                                     ? "bg-gradient-to-r from-[#F3D34F] via-[#D59D1C] to-[#F5D958] to-[#E0B12D] text-white hover:shadow-md cursor-pointer"
                                                     : "bg-gray-100 text-gray-400 cursor-not-allowed"}`}
                                                 style={{ fontFamily: "PT Serif" }}
                                             >
-                                                View Data
+                                                {isSavingPan ? "Saving..." : "PROCEED"}
                                             </button>
                                         </div>
                                     </form>
