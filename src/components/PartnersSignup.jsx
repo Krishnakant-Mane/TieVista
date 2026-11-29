@@ -20,7 +20,7 @@ import CallEndIcon from '@mui/icons-material/CallEnd';
 // secure api instance (axiosConfig.js) via RSA+AES+HMAC dynamic sessions.
 // No credentials are ever hardcoded or stored in frontend source code.
 
-const OtpSection = ({ onResend, onFilled, onVerify, isVerified, isLoading }) => {
+const OtpSection = ({ onResend, onFilled, onVerify, isVerified, isLoading, isResending = false }) => {
     const [otp, setOtp] = useState(["", "", "", "", "", ""]);
     const inputRefs = useRef([]);
 
@@ -110,13 +110,16 @@ const OtpSection = ({ onResend, onFilled, onVerify, isVerified, isLoading }) => 
                         <button
                             type="button"
                             onClick={onResend}
-                            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded border text-[10px] sm:text-[11px] font-bold transition-all active:scale-95 uppercase tracking-wider ${onVerify
-                                ? "bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-200"
-                                : "bg-gradient-to-r from-[#e5bc4b] to-[#d4af37] text-white border-transparent shadow-md hover:scale-105"
+                            disabled={isResending}
+                            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded border text-[10px] sm:text-[11px] font-bold transition-all active:scale-95 uppercase tracking-wider ${isResending
+                                ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                                : onVerify
+                                    ? "bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-200"
+                                    : "bg-gradient-to-r from-[#e5bc4b] to-[#d4af37] text-white border-transparent shadow-md hover:scale-105"
                                 }`}
                         >
                             <Send size={12} className={onVerify ? "text-gray-500" : "fill-white"} />
-                            RESEND
+                            {isResending ? "SENDING..." : "RESEND"}
                         </button>
                     </div>
                 ) : (
@@ -229,6 +232,15 @@ const PatnersSignup = () => {
 
     const selectedEntityLabel = entityOptions.find((opt) => opt.value === entityTypeValue)?.label || "Select your entity";
 
+    const isValidPhone = (phone) => {
+        const digits = String(phone || "").replace(/\D/g, "");
+        if (!digits) return false;
+        if (digits.startsWith("91")) {
+            return digits.length === 12 && phoneRegex.test(digits.slice(2));
+        }
+        return digits.length >= 10 && digits.length <= 15;
+    };
+
     const handlePhoneBlur = async () => { await triggerReg("phone"); };
 
     // Email OTP
@@ -314,9 +326,10 @@ const PatnersSignup = () => {
 
     // Phone OTP — Send
     const sendPhoneOtp = async () => {
-        const phone = phoneValue;
-        if (!phone || phone.replace(/\D/g, "").length < 10) {
-            alert("Please enter a valid phone number before sending OTP.");
+        if (isSendingPhoneOtp) return;
+        const phone = phoneValue?.trim();
+        if (!isValidPhone(phone)) {
+            alert("Please enter a valid 10-digit mobile number before sending OTP.");
             return;
         }
         setIsSendingPhoneOtp(true);
@@ -326,7 +339,7 @@ const PatnersSignup = () => {
                 { phone }
             );
             if (response.data.status === "success") {
-                alert("We've sent a 6-digit OTP to your WhatsApp. Please check your WhatsApp messages to complete verification." + phone);
+                alert("We've sent a 6-digit OTP to your WhatsApp. Please check your WhatsApp messages to complete verification. " + phone);
                 setShowPhoneOtp(true);
             } else {
                 alert("Failed to send OTP. Please try again.");
@@ -1559,6 +1572,10 @@ const PatnersSignup = () => {
                                             <Controller
                                                 name="phone"
                                                 control={controlReg}
+                                                rules={{
+                                                    required: "Phone number is required",
+                                                    validate: (val) => isValidPhone(val) || "Please enter a valid 10-digit mobile number",
+                                                }}
                                                 render={({ field: { onChange, value, onBlur } }) => (
                                                     <PhoneInput
                                                         defaultCountry="in"
@@ -1583,7 +1600,7 @@ const PatnersSignup = () => {
                                                 )}
                                             />
                                         </div>
-                                        {(!isPhoneVerified && phoneValue && phoneValue.replace(/\D/g, "").length >= 10) && (
+                                        {(!isPhoneVerified && isValidPhone(phoneValue)) && (
                                             <button
                                                 type="button"
                                                 onClick={sendPhoneOtp}
@@ -1591,10 +1608,10 @@ const PatnersSignup = () => {
                                                 className={`px-4 py-3 rounded text-xs font-bold transition-all uppercase tracking-wider whitespace-nowrap ${
                                                     (isSendingPhoneOtp || showPhoneOtp)
                                                         ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                                                        : "bg-gradient-to-r from-[#e5bc4b] via-[#d4af37] to-[#b78628] text-white"
+                                                        : "bg-gradient-to-r from-[#e5bc4b] via-[#d4af37] to-[#b78628] text-white cursor-pointer"
                                                 }`}
                                             >
-                                                {isSendingPhoneOtp ? "..." : (showPhoneOtp ? "OTP Sent" : "Send OTP")}
+                                                {isSendingPhoneOtp ? "Sending..." : (showPhoneOtp ? "OTP Sent" : "Send OTP")}
                                             </button>
                                         )}
                                         {isPhoneVerified && (
@@ -1613,6 +1630,7 @@ const PatnersSignup = () => {
                                         onVerify={handleVerifyPhoneOtp}
                                         isVerified={isPhoneVerified}
                                         isLoading={isVerifyingPhoneOtp}
+                                        isResending={isSendingPhoneOtp}
                                     />
                                 )}
 
