@@ -197,6 +197,23 @@ const PatnersSignup = () => {
     const passwordValue = watchReg("password");
     const entityTypeValue = watchReg("entityType");
     const entityNameValue = watchReg("entityName");
+    const address1Value = watchReg("address1");
+    const stateValue = watchReg("state");
+    const cityValue = watchReg("city");
+    const pinCodeValue = watchReg("pinCode");
+
+    const formatCombinedAddress = (addr1, city, state, pinCode) =>
+        [addr1, city, state, pinCode]
+            .map((part) => (part || "").trim())
+            .filter(Boolean)
+            .join(", ");
+
+    useEffect(() => {
+        setValueReg(
+            "address",
+            formatCombinedAddress(address1Value, cityValue, stateValue, pinCodeValue)
+        );
+    }, [address1Value, cityValue, stateValue, pinCodeValue, setValueReg]);
 
     const panValue = watchPan("pan");
     const dobValue = watchPan("dob");
@@ -382,18 +399,24 @@ const PatnersSignup = () => {
             alert("Please verify your email with OTP before proceeding.");
             return;
         }
+        const combinedAddress = formatCombinedAddress(
+            data.address1,
+            data.city,
+            data.state,
+            data.pinCode
+        );        
         try {
             const payload = {
                 entity_name: data.entityName,
                 entity_type: data.entityType,
-                address: data.address,
+                address: combinedAddress,
                 contact_no: data.phone,
                 email: data.email,
                 password: 0
             };
             const response = await api.post('/api/partners/register', payload);
             if (response.status === 201 || response.status === 200) {
-                setMasterData(prev => ({ ...prev, ...data }));
+                setMasterData(prev => ({ ...prev, ...data, address: combinedAddress }));
                 setShowIdentity(true);
             }
         } catch (error) {
@@ -418,6 +441,7 @@ const PatnersSignup = () => {
                     // Always ensure 'phone' is set — DB uses 'contact_no', form uses 'phone'
                     phone: data.phone || partnerFromDB.contact_no || prev.phone,
                     email: data.email || partnerFromDB.email || prev.email,
+                    address: combinedAddress || partnerFromDB.address || prev.address,
                 }));
                 setShowIdentity(true);
             } else {
@@ -581,7 +605,7 @@ const PatnersSignup = () => {
                 await api.post("/api/partners/confirm", {
                     identifier: identifier,
                     entityName: watchReg("entityName") || "Partner",
-                    address: watchReg("address") || "",
+                    address: watchReg("address") || masterData.address || "",
                     arn: watchRegulatory("arn") || "",
                     aprn: watchRegulatory("aprn") || "NA",
                 });
@@ -604,7 +628,7 @@ const PatnersSignup = () => {
         const year = today.getFullYear();
 
         const entityName = watchReg("entityName") || "[Sub-Distributor Name]";
-        const address = watchReg("address") || "[address]";
+        const address = watchReg("address") || masterData.address || "[address]";
         const arn = watchRegulatory("arn") || "[arn]";
         const aprn = watchRegulatory("aprn") || "NA";
 
@@ -1491,16 +1515,16 @@ const PatnersSignup = () => {
                     {/* Step 1: Registration */}
                     <div className="w-1/4 overflow-y-auto px-8 lg:px-12 py-8 flex justify-center">
                         <div className="w-full max-w-lg">
-                            <div className="mb-0 text-center">
-                                <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-[#1a1a1a] mb-2"
+                            <div className=" text-center">
+                                <h2 className="text-3xl md:text-4xl lg:text-3xl font-bold text-[#1a1a1a]"
                                     style={{ fontFamily: "PT Serif" }}>
-                                    Partner <span className="font-bold text-black">Registration</span>
+                                    Partner Registration
                                 </h2>
-                                <p className="text-black text-sm md:text-base lg:text-lg"
+                                {/* <p className="text-black text-sm md:text-base lg:text-md"
                                     style={{ fontFamily: PoppinsRegular }}>
                                     Welcome to TieVista Partner Network
-                                </p>
-                                <div className="mt-8 border-b border-gray-200 w-full"></div>
+                                </p> */}
+                                <div className="mt-4 border-b border-gray-200 w-full"></div>
                             </div>
 
                             <form onSubmit={handleSubmitReg(getUserRegister)} className="space-y-0">
@@ -1549,18 +1573,66 @@ const PatnersSignup = () => {
                                     </div>
                                     {errorsReg.entityType && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsReg.entityType.message}</p>}
                                 </div>
-
+                                {/* Address 1 */}
                                 <div className="space-y-1.5">
                                     <label className="text-[14px] font-medium text-black tracking-wide uppercase"
                                         style={{ fontFamily: PoppinsRegular }}>
-                                        ADDRESS<span className="text-red-500">*</span>
+                                        COMPLETE ADDRESS<span className="text-red-500">*</span>
                                     </label>
                                     <input
-                                        {...registerReg("address", { required: "Address is required" })}
-                                        className={`w-full px-4 py-3 border rounded focus:border-[#d4af37] focus:ring-0 outline-none transition-all placeholder:text-gray-300 text-[16px] text-black ${errorsReg.address ? "border-red-500" : "border-gray-300"}`}
+                                        {...registerReg("address1", { required: "Complete Address is required" })}
+                                        className={`w-full px-4 py-3 border rounded focus:border-[#d4af37] focus:ring-0 outline-none transition-all placeholder:text-gray-300 text-[16px] text-black ${errorsReg.address1 ? "border-red-500" : "border-gray-300"}`}
                                     />
-                                    {errorsReg.address && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsReg.address.message}</p>}
+                                    {errorsReg.address1 && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsReg.address1.message}</p>}
                                 </div>
+                                {/* Address 2 */}
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div className="space-y-1.5">
+                                        <label className="text-[14px] font-medium text-black tracking-wide uppercase"
+                                            style={{ fontFamily: PoppinsRegular }}>
+                                            STATE<span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            {...registerReg("state", { required: "State is required" })}
+                                            className={`w-full px-4 py-3 border rounded focus:border-[#d4af37] focus:ring-0 outline-none transition-all placeholder:text-gray-300 text-[16px] text-black ${errorsReg.state ? "border-red-500" : "border-gray-300"}`}
+                                        />
+                                        {errorsReg.state && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsReg.state.message}</p>}
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <label className="text-[14px] font-medium text-black tracking-wide uppercase"
+                                            style={{ fontFamily: PoppinsRegular }}>
+                                            CITY<span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            {...registerReg("city", { required: "City is required" })}
+                                            className={`w-full px-4 py-3 border rounded focus:border-[#d4af37] focus:ring-0 outline-none transition-all placeholder:text-gray-300 text-[16px] text-black ${errorsReg.city ? "border-red-500" : "border-gray-300"}`}
+                                        />
+                                        {errorsReg.city && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsReg.city.message}</p>}
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <label className="text-[14px] font-medium text-black tracking-wide uppercase"
+                                            style={{ fontFamily: PoppinsRegular }}>
+                                            PIN CODE<span className="text-red-500">*</span>
+                                        </label>
+                                        <input
+                                            {...registerReg("pinCode", {
+                                                required: "Pin code is required",
+                                                pattern: { value: /^\d{6}$/, message: "Enter a valid 6-digit pin code" },
+                                            })}
+                                            maxLength={6}
+                                            inputMode="numeric"
+                                            onChange={(e) => {
+                                                const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 6);
+                                                setValueReg("pinCode", digitsOnly, { shouldValidate: !!errorsReg.pinCode, shouldDirty: true });
+                                            }}
+                                            className={`w-full px-4 py-3 border rounded focus:border-[#d4af37] focus:ring-0 outline-none transition-all placeholder:text-gray-300 text-[16px] text-black ${errorsReg.pinCode ? "border-red-500" : "border-gray-300"}`}
+                                        />
+                                        {errorsReg.pinCode && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsReg.pinCode.message}</p>}
+                                    </div>
+                                </div>
+                                <input type="hidden" {...registerReg("address")} />
 
                                 <div className="space-y-1.5">
                                     <label className="text-[14px] font-medium text-black tracking-wide uppercase"
