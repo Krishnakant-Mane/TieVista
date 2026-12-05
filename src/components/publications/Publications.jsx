@@ -89,6 +89,15 @@ const Publications = () => {
             url: "https://drive.google.com/uc?export=download&id=1z8u2APzMWMjbHqLnMm_y6LGNx77FXJhx",
             date: "November, 2026"
         },
+        {
+            id: 9,
+            title: "",
+            goldtitle: "",
+            description: "MONTHLY UPDATE",
+            img: "https://res.cloudinary.com/dck5jgfix/image/upload/v1775732548/March_2026_foixjy.png",
+            url: "https://drive.google.com/uc?export=download&id=1P8I0q0-VbzkHQgS7YcVXCKYETi2CGJy-",
+            date: "December, 2026"
+        },
     ]
 
     const filteredPublications = useMemo(() => {
