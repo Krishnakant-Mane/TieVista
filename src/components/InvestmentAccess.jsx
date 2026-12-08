@@ -284,7 +284,7 @@ const InvestmentAccess = () => {
                     </h2>
                     <Link to="/contact">
                         <button className="bg-black poppins-sans text-white px-16 py-6 rounded-full font-bold uppercase text-sm hover:bg-[#D4AF37] transition-all shadow-2xl hover:shadow-[#D4AF37]/40">
-                            Connect With wealth manager
+                            Connect With Us
                         </button>
                     </Link>
                 </motion.div>
