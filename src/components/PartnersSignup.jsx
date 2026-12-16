@@ -1907,14 +1907,14 @@ const PatnersSignup = () => {
                     {/* Step 4: Bank Details */}
                     <div className="w-1/4 h-full px-8 lg:px-12 py-12 flex flex-col justify-center items-center overflow-hidden">
                         <div className="w-full max-w-lg">
-                            <div className="mb-10 text-center">
-                                <h2 className="text-3xl md:text-4xl lg:text-5xl text-[#1a1a1a] mb-2 font-bold tracking-tight"
+                            <div className="mb-5 text-center">
+                                <h2 className="text-3xl md:text-4xl lg:text-5xl text-[#1a1a1a] font-bold tracking-tight"
                                     style={{ fontFamily: "PT Serif" }}>
                                     Bank Details
                                 </h2>
                                 <p className="text-black text-sm md:text-base lg:text-lg"
                                     style={{ fontFamily: PoppinsRegular }}>Enter your bank account information</p>
-                                <div className="mt-8 border-b border-gray-200 w-full"></div>
+                                <div className="mt-2 border-b border-gray-200 w-full"></div>
                             </div>
                             <form onSubmit={handleSubmitBank(getBankDetails)} className="space-y-6">
                                 <div className="space-y-1.5">
@@ -1971,7 +1971,7 @@ const PatnersSignup = () => {
                                     />
                                     {errorsBank.bankName && <p className="text-[10px] text-red-500 mt-1 font-medium">{errorsBank.bankName.message}</p>}
                                 </div>
-                                <div className="pt-10 flex justify-center pb-12">
+                                <div className="pt-0 flex justify-center pb-12">
                                     <button type="submit"
                                         className="w-full max-w-xs py-4 bg-gradient-to-r from-[#F3D34F] via-[#D59D1C] to-[#F5D958] to-[#E0B12D] text-white rounded-lg shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all font-bold text-sm tracking-widest uppercase"
                                         style={{ fontFamily: "PT Serif" }}>

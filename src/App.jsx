@@ -25,7 +25,7 @@ const DeclutteringtheNoiseAround = lazy(() => import("./components/blogs/Declutt
 const TheRupeesLongestFall = lazy(() => import("./components/blogs/TheRupeeLongestFall"));
 const MetalsInfletionPoint = lazy(() => import("./components/blogs/MetalsInfletionPoint"));
 const Publications = lazy(() => import("./components/publications/Publications"));
-const BankDetails = lazy(() => import("./components/BankDetails"));
+// const BankDetails = lazy(() => import("./components/BankDetails"));
 const PartnersSignup = lazy(() => import("./components/PartnersSignup"));
 const AccountClosure = lazy(() => import("./components/AccountClosure"));
 
@@ -73,7 +73,7 @@ function App() {
             <Route path='terms' element={<TermsAndConditions />} />
             <Route path='partners' element={<TieVistaPatners />} />
             <Route path='partnersignup' element={<PartnersSignup/>} />
-            <Route path='bankdetails' element={<BankDetails />} />
+            {/* <Route path='bankdetails' element={<BankDetails />} /> */}
             <Route path='account-closure' element={<AccountClosure />} />
 
             {/* BLOGS */}
