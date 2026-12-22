@@ -245,6 +245,7 @@ const PatnersSignup = () => {
         { value: "llp", label: "Limited Liability Partnership (LLP)" },
         { value: "huf", label: "Hindu Undivided Family (HUF)" },
         { value: "trust", label: "Trust" },
+        { value: "sp", label: "Sole Proprietorship"}
     ];
 
     const selectedEntityLabel = entityOptions.find((opt) => opt.value === entityTypeValue)?.label || "Select your entity";
