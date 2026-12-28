@@ -189,7 +189,9 @@ const PatnersSignup = () => {
     const [isPhoneVerified, setIsPhoneVerified] = useState(false);
     const [isSendingPhoneOtp, setIsSendingPhoneOtp] = useState(false);
     const [isVerifyingPhoneOtp, setIsVerifyingPhoneOtp] = useState(false);
-    const [isSavingPan, setIsSavingPan] = useState(false);
+    const [isFetchingPan, setIsFetchingPan] = useState(false);
+    const [kycExist, setKycExist] = useState(null);
+    const [kycStatus, setKycStatus] = useState(null);
 
     // Watchers for validation/behavior
     const phoneValue = watchReg("phone");
@@ -452,12 +454,10 @@ const PatnersSignup = () => {
     };
 
     /**
-     * Handles PAN and DOB submission.
-     * Saves PAN and DOB directly to the database via PUT /api/partners/update/:identifier
-     * without external KYC API verification.
+     * Handles PAN and DOB verification via POST /api/check-pan.
      */
     const getPan = async (data) => {
-        if (isSavingPan) return;
+        if (isFetchingPan) return;
 
         const identifier = masterData.email || masterData.phone;
         if (!identifier) {
@@ -466,37 +466,50 @@ const PatnersSignup = () => {
         }
 
         try {
-            setIsSavingPan(true);
+            setIsFetchingPan(true);
+            setKycExist(null);
+            setKycStatus(null);
             const normalizedPan = data.pan?.trim().toUpperCase();
             const payload = {
-                pan_no: normalizedPan,
+                pan: normalizedPan,
                 dob: data.dob?.trim(),
+                mobile: masterData.phone || identifier
             };
 
-            const response = await api.put(
-                `/api/partners/update/${encodeURIComponent(identifier)}`,
-                payload
-            );
+            const response = await api.post('/api/check-pan', payload);
 
-            if (!response.data?.success) {
-                alert("❌ " + (response.data?.message || "Failed to save PAN details. Please try again."));
-                return;
+            // ❌ API-level or Digio error — block UI, show message, do NOT advance
+            if (!response.data.success) {
+                const errMsg = response.data.message || "PAN verification failed. Please check your PAN and Date of Birth and try again.";
+                console.error("⚠️ PAN verification failed:", errMsg);
+                alert("❌ " + errMsg);
+                setKycExist("False");
+                setKycStatus(response.data.panStatus || null);
+                return; // ← UI stays on this step
             }
+
+            // ✅ Valid KYC code — advance UI
+            setKycExist(response.data.kycExists ? "True" : "False");
+            setKycStatus(response.data.panStatus);
+            const bankStatus = response.data.panStatus?.status;
+            console.log(bankStatus);
 
             setMasterData(prev => ({
                 ...prev,
                 ...data,
                 pan: normalizedPan,
                 pan_no: normalizedPan,
+                pan_name: response.data.panStatus?.name || prev.pan_name,
+                kyc_exists: response.data.kycExists
             }));
             setShowRegulatory(true);
 
         } catch (error) {
-            console.error("Failed to save PAN details:", error);
-            const serverMsg = error.response?.data?.message || error.response?.data?.error;
-            alert("❌ " + (serverMsg || "Failed to save PAN details. Please try again."));
+            console.error("PAN check request failed:", error);
+            const serverMsg = error.response?.data?.message;
+            alert("❌ " + (serverMsg || "PAN verification request failed. Please try again."));
         } finally {
-            setIsSavingPan(false);
+            setIsFetchingPan(false);
         }
     };
 
@@ -1828,13 +1841,13 @@ const PatnersSignup = () => {
                                         <div className="flex justify-center pt-2">
                                             <button
                                                 type="submit"
-                                                disabled={isSavingPan || !panValue || !dobValue || !isAuthorized || !!errorsPan.pan || !!errorsPan.dob}
-                                                className={`w-full max-w-[200px] py-3 rounded-lg shadow-sm font-bold text-xs tracking-widest uppercase transition-all ${!isSavingPan && panValue && dobValue && isAuthorized && !errorsPan.pan && !errorsPan.dob
+                                                disabled={isFetchingPan || !panValue || !dobValue || !isAuthorized || !!errorsPan.pan || !!errorsPan.dob}
+                                                className={`w-full max-w-[200px] py-3 rounded-lg shadow-sm font-bold text-xs tracking-widest uppercase transition-all ${!isFetchingPan && panValue && dobValue && isAuthorized && !errorsPan.pan && !errorsPan.dob
                                                     ? "bg-gradient-to-r from-[#F3D34F] via-[#D59D1C] to-[#F5D958] to-[#E0B12D] text-white hover:shadow-md cursor-pointer"
                                                     : "bg-gray-100 text-gray-400 cursor-not-allowed"}`}
                                                 style={{ fontFamily: "PT Serif" }}
                                             >
-                                                {isSavingPan ? "Saving..." : "PROCEED"}
+                                                {isFetchingPan ? "Verifying..." : "PROCEED"}
                                             </button>
                                         </div>
                                     </form>
